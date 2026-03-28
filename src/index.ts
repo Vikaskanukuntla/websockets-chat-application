@@ -1,17 +1,43 @@
-import { WebSocketServer , WebSocket } from "ws"
-let users = 0;
-const wss =  new WebSocketServer({port : 8080})
-let allSockets: WebSocket[] = [];
-wss.on("connection" , (socket)=> {
-    allSockets.push(socket)
-    users++;
-    console.log(users);
+import { WebSocketServer, WebSocket } from "ws";
 
-    socket.on("message" , (event) => {
-        for(let i =0;i<allSockets.length;i++){
-            const s = allSockets[i];
-            s.send(event.toString() + "Sent from the server")        
+const wss = new WebSocketServer({ port: 8080 });
+
+interface User {
+    socket: WebSocket;
+    room: string;
+}
+
+let allSockets: User[] = [];
+
+wss.on("connection", (socket) => {
+
+    socket.on("message", (message) => {
+        const parsedMessage = JSON.parse(message.toString());
+
+        // JOIN ROOM
+        if (parsedMessage.type === "join") {
+            allSockets.push({
+                socket,
+                room: parsedMessage.payload.roomId
+            });
         }
-    })
 
-})
+        if (parsedMessage.type === "chat") {
+
+            let currentUserRoom = null;
+
+            for (let i = 0; i < allSockets.length; i++) {
+                if (allSockets[i]?.socket === socket) {
+                    currentUserRoom = allSockets[i]?.room;
+                }
+            }
+        
+            for(let i=0; i<allSockets.length; i++){
+                if(allSockets[i]?.room === currentUserRoom){
+                    allSockets[i]?.socket.send(parsedMessage.payload.message)
+                }
+            }
+        }
+    });
+
+});
